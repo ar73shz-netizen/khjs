@@ -1,0 +1,86 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>رسا ارتباط</title>
+<style>
+@font-face{font-family:V;src:url(font.woff2)}
+*{box-sizing:border-box;font-family:V,Tahoma,sans-serif}
+body{margin:0;background:#eceef6;color:#17171c;font-size:14px;padding:env(safe-area-inset-top) 14px 96px}
+h1{font-size:24px;margin:16px 0}
+button,.chip{border:0;border-radius:30px;padding:9px 16px;background:#fff;color:inherit;font-size:13px}
+.on,.main{background:#17171c;color:#fff}
+input,select,textarea{width:100%;border:1px solid #dde0ea;border-radius:14px;padding:11px;margin:5px 0;background:#fff;font-size:14px}
+input[type=checkbox]{width:auto;margin:0 0 0 6px}
+.card{background:#fff;border-radius:20px;padding:14px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+.scroll{display:flex;gap:8px;overflow-x:auto}.scroll>*{white-space:nowrap}
+.stat{flex:1;border-radius:20px;padding:14px;font-size:26px;font-weight:700}.stat small{display:block;font-size:12px;font-weight:400}
+.lime{background:#d3e87a}.pink{background:#fbd3e4}.lilac{background:#e4dbff}
+.p1{background:#cfe2ff}.p2{background:#dff0b0}.p3{background:#fff0a8}.p4{background:#fbcfe2}.p5{background:#ffc2bd}
+.bar{height:8px;background:#fff9;border-radius:9px;margin:8px 0}.bar i{display:block;height:100%;background:#17171c;border-radius:9px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;background:#fff;padding:10px 4px calc(10px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
+nav button{padding:8px 9px;font-size:12px}
+.msg{max-width:85%;margin:6px 0}.mine{margin-right:auto;background:#e4dbff}
+dialog{width:94%;border:0;border-radius:24px;padding:18px;background:#f6f7fb}
+small{color:#565a68}
+</style>
+<body><div id="app"></div><dialog id="dlg"></dialog><script src="core.js"></script><script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let url=get('url')||'',token=get('token'),S=null,tab='mine',room=0,sec=0,reply=0,q='',last='';
+const fa=d=>d?new Date(d).toLocaleDateString('fa-IR'):'';
+async function api(act,a={}){
+ if(url){const r=await fetch(url+'/api',{method:'POST',body:JSON.stringify({token,act,a})}),j=await r.json();if(j.error){if(r.status===401)out();throw Error(j.error)}return j}
+ const d=get('db')||Core.init();
+ if(act==='login'){const u=d.users.find(u=>u.u===a.u&&u.p===a.p);if(!u)throw Error('نام یا رمز اشتباه است');return{token:u.id,...Core.view(d,u)}}
+ const me=d.users.find(u=>u.id===token);if(!me){out();throw Error('دوباره وارد شوید')}
+ Core.apply(d,me,act,a);put('db',d);return Core.view(d,me)}
+async function run(act,a){try{S=await api(act,a);last=JSON.stringify(S);draw();return true}catch(e){alert(e.message==='Failed to fetch'?'ارتباط با سرور برقرار نشد':e.message)}}
+function out(){token=S=null;put('token',null);$('dlg').close();draw()}
+async function login(){url=$('url').value.trim().replace(/\/+$/,'');put('url',url);
+ if(await run('login',{u:$('u').value.trim(),p:$('p').value})){token=S.token;put('token',token);delete S.token;draw()}}
+const name=id=>esc(S.users.find(u=>u.id===id)?.u||'کاربر حذف‌شده'),me=()=>S.users.find(u=>u.id===S.me);
+const chips=(list,cur,v)=>`<div class="scroll">${list.map(i=>`<button class="${i.id===cur?'on':''}" onclick="${v}=${i.id};draw()">${esc(i.n)}</button>`).join('')}</div>`;
+function days(t){if(!t.to)return'';const n=Math.round((new Date(t.to)-new Date(new Date().toLocaleDateString('en-CA')))/864e5);
+ return n<0?`${(-n).toLocaleString('fa')} روز تأخیر`:n?`${n.toLocaleString('fa')} روز مانده`:'مهلت امروز'}
+function card(t,mine){const a=me().admin,open=t.status==='open';
+ return`<div class="card p${Math.ceil(t.pri/2)}"><b>${esc(t.title)}</b> <small>اهمیت ${t.pri.toLocaleString('fa')}</small>
+<div>${esc(t.desc)}</div><small>${esc(S.secs.find(s=>s.id===t.sec)?.n)} | ${t.who.map(name).join('، ')||'بدون مسئول'}
+${fa(t.from)} تا ${fa(t.to)||'نامشخص'} ${t.status!=='arch'?days(t):''}</small>
+<div class="bar"><i style="width:${t.prog}%"></i></div>پیشرفت ${t.prog.toLocaleString('fa')}٪${t.status==='done'?' | کار با موفقیت به اتمام رسید':''}
+${t.reports.map(r=>`<div><small>${name(r.by)}، ${fa(r.at)}:</small> ${esc(r.t)}</div>`).join('')}
+${mine&&open?`<textarea id="r${t.id}" placeholder="مرحله‌ی کار و اقدامات انجام‌شده"></textarea><input id="g${t.id}" type="number" min="0" max="100" value="${t.prog}" aria-label="درصد پیشرفت">
+<div class="row"><button class="main" onclick="report(${t.id})">ثبت گزارش</button><button onclick="report(${t.id},1)">تأیید پایان کار</button></div>`:''}
+${a&&!mine?`<div class="row">${t.status!=='arch'?`<button onclick="taskForm(${t.id})">ویرایش و ارجاع</button>`:''}${t.status==='done'?`<button class="main" onclick="run('archive',{id:${t.id}})">انتقال به بایگانی</button>`:''}${!open?`<button onclick="run('reopen',{id:${t.id}})">بازگشایی</button>`:''}<button onclick="del('delTask',${t.id})">حذف</button></div>`:''}</div>`}
+const report=(id,done)=>{if(!done||confirm('پایان کار تأیید شود؟'))run('report',{id,done,t:$('r'+id).value.trim(),prog:$('g'+id).value})};
+const del=(act,id)=>{if(confirm('حذف شود؟')){$('dlg').close();run(act,{id})}};
+async function send(){const t=$('text').value;if(t.trim()&&await run('msg',{r:room,t,re:reply})){$('text').value='';reply=0;draw();scrollTo(0,1e9)}}
+function draw(){
+ if(!token||!S){$('app').innerHTML=`<h1>رسا ارتباط</h1><div class="card lime">هماهنگی کارهای فروشگاه، کنار همکاران</div><input id="u" placeholder="نام کاربری"><input id="p" type="password" placeholder="رمز عبور"><input id="url" dir="ltr" placeholder="http://server-ip:8080" value="${esc(url)}"><small>آدرس سرور را خالی بگذارید تا حالت آزمایشی (فقط همین گوشی) اجرا شود.</small><p><button class="main" onclick="login()">ورود</button></p>`;return}
+ const keep=[...document.querySelectorAll('#app input,#app textarea')].map(e=>[e.id,e.value]),foc=document.activeElement?.id,a=me().admin;
+ const T={mine:'کارهای من',list:'لیست کار',chat:'چت',arch:'بایگانی',set:a?'مدیریت':'حساب'};
+ let h=`<div class="row"><h1 class="sp">${T[tab]}</h1><span class="chip lilac">${name(S.me)}</span></div>`;
+ if(tab==='mine'){const m=S.tasks.filter(t=>t.who.includes(S.me)&&t.status!=='arch').sort((x,y)=>y.pri-x.pri);
+  h+=`<div class="row"><div class="stat pink"><small>در حال انجام</small>${m.filter(t=>t.status==='open').length.toLocaleString('fa')}</div><div class="stat lime"><small>تمام‌شده</small>${m.filter(t=>t.status==='done').length.toLocaleString('fa')}</div></div>`+(m.map(t=>card(t,1)).join('')||'<div class="card">کاری به شما ارجاع نشده است.</div>')}
+ if(tab==='list'||tab==='arch'){const ss=S.secs.filter(s=>a||me().secs.includes(s.id));if(!ss.some(s=>s.id===sec))sec=ss[0]?.id||0;
+  const l=S.tasks.filter(t=>t.sec===sec&&(t.status==='arch')===(tab==='arch')&&(t.title+t.desc).includes(q)).sort((x,y)=>y.pri-x.pri);
+  h+=chips(ss,sec,'sec')+`<input id="q" placeholder="جستجوی کار" value="${esc(q)}" onchange="q=this.value;draw()">`+(a&&tab==='list'?'<button class="main" onclick="taskForm()">کار جدید</button>':'')+(l.map(t=>card(t)).join('')||'<div class="card">موردی در این قسمت نیست.</div>')}
+ if(tab==='chat'){const rs=[{id:0,n:'چت عمومی'},...S.rooms];if(!rs.some(r=>r.id===room))room=0;
+  h+=chips(rs,room,'reply=0,room')+(a?`<div class="row"><button onclick="roomForm()">گروه جدید</button>${room?`<button onclick="roomForm(${room})">اعضای گروه</button>`:''}</div>`:'')+
+  S.msgs.filter(m=>m.r===room).map(m=>{const o=S.msgs.find(i=>i.id===m.re);return`<div class="card msg ${m.by===S.me?'mine':''}"><small>${name(m.by)} ${new Date(m.at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}</small>${o?`<div><small>در پاسخ به: ${esc(o.t.slice(0,50))}</small></div>`:''}<div>${esc(m.t)}</div><div class="row"><button onclick="reply=${m.id};draw()">پاسخ</button>${a||m.by===S.me?`<button onclick="del('delMsg',${m.id})">حذف</button>`:''}</div></div>`}).join('')+
+  `${reply?`<button onclick="reply=0;draw()">لغو پاسخ ✕</button>`:''}<textarea id="text" placeholder="پیام شما"></textarea><button class="main" onclick="send()">ارسال</button>`}
+ if(tab==='set'){h+=`<div class="row"><button onclick="passForm()">تغییر رمز من</button><button onclick="out()">خروج</button></div>`;
+  if(a)h+=`<h3>کاربران</h3>${S.users.map(u=>`<div class="card row"><span class="sp">${esc(u.u)} ${u.admin?'(مدیر)':''}</span><button onclick="userForm(${u.id})">ویرایش</button></div>`).join('')}<button class="main" onclick="userForm()">کاربر جدید</button><h3>قسمت‌ها</h3>${S.secs.map(s=>`<div class="card row"><span class="sp">${esc(s.n)}</span><button onclick="secForm(${s.id})">تغییر نام</button><button onclick="del('delSec',${s.id})">حذف</button></div>`).join('')}<button class="main" onclick="secForm()">قسمت جدید</button>`}
+ $('app').innerHTML=h+`<nav>${Object.keys(T).map(k=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';q='';draw()">${T[k]}</button>`).join('')}</nav>`;
+ keep.forEach(([i,v])=>{if(i!=='q'&&$(i))$(i).value=v});if(foc&&$(foc))$(foc).focus()}
+function form(title,body,act,extra,more=''){const d=$('dlg');d.innerHTML=`<form><h3>${title}</h3>${body}<div class="row"><button class="main">ذخیره</button><button type="button" onclick="dlg.close()">انصراف</button>${more}</div></form>`;
+ d.firstChild.onsubmit=async e=>{e.preventDefault();if(await run(act,extra(new FormData(e.target))))d.close()};d.showModal()}
+const inp=(n,l,v,t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}"></label>`;
+const checks=(n,list,sel)=>list.map(i=>`<label class="chip"><input type="checkbox" name="${n}" value="${i.id}" ${sel?.includes(i.id)?'checked':''}>${esc(i.n??i.u)}</label> `).join('');
+const vals=(f,n)=>f.getAll(n).map(Number),obj=f=>Object.fromEntries(f);
+function taskForm(id){const t=S.tasks.find(t=>t.id===id)||{sec,pri:5,from:new Date().toLocaleDateString('en-CA')};
+ form('کار',`<label>قسمت<select name="sec">${S.secs.map(s=>`<option value="${s.id}" ${s.id===t.sec?'selected':''}>${esc(s.n)}</option>`).join('')}</select></label>${inp('title','عنوان اصلی',t.title)}<label>شرح<textarea name="desc">${esc(t.desc)}</textarea></label>${inp('from','از تاریخ',t.from,'date')}${inp('to','تا تاریخ',t.to,'date')}${inp('pri','درجه اهمیت (۱ تا ۱۰)',t.pri,'number')}<p>ارجاع به</p>${checks('who',S.users,t.who)}<p></p>`,'task',f=>({...obj(f),id,sec:+f.get('sec'),who:vals(f,'who')}))}
+function userForm(id){const u=S.users.find(u=>u.id===id)||{};form('کاربر',`${inp('u','نام کاربری',u.u)}${inp('p',id?'رمز جدید (خالی = بدون تغییر)':'رمز','','password')}<label><input type="checkbox" name="admin" ${u.admin?'checked':''}>مدیر</label><p>دسترسی به قسمت‌ها</p>${checks('secs',S.secs,u.secs)}<p></p>`,'user',f=>({...obj(f),id,secs:vals(f,'secs')}),id?`<button type="button" onclick="del('delUser',${id})">حذف کاربر</button>`:'')}
+function roomForm(id){const r=S.rooms.find(r=>r.id===id)||{};form('گروه',`${inp('n','موضوع گروه',r.n)}${checks('m',S.users,r.m)}<p></p>`,'room',f=>({id,n:f.get('n'),m:vals(f,'m')}),id?`<button type="button" onclick="del('delRoom',${id})">حذف گروه</button>`:'')}
+const secForm=id=>form('قسمت',inp('n','نام قسمت',S.secs.find(s=>s.id===id)?.n),'sec',f=>({id,n:f.get('n')}));
+const passForm=()=>form('تغییر رمز',inp('p','رمز جدید','','password'),'pass',obj);
+async function poll(){if(token&&!$('dlg').open){try{const n=await api('sync'),s=JSON.stringify(n);if(s!==last){S=n;last=s;draw()}}catch(e){}}setTimeout(poll,4000)}
+draw();poll();
+</script></body></html>
